@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Uzmy - Tezkor taksi</title>
+    <link rel="stylesheet" href="https://unpkg.com" />
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+        
+        #map { flex: 1; width: 100%; z-index: 1; }
+
+        .bottom-sheet {
+            background: #fff;
+            border-radius: 24px 24px 0 0;
+            padding: 20px;
+            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+            z-index: 10;
+            margin-top: -20px;
+        }
+
+        .drag-handle {
+            width: 40px; height: 5px; background: #ddd;
+            border-radius: 3px; margin: 0 auto 15px;
+        }
+
+        .input-group {
+            background: #f5f5f5;
+            border-radius: 14px;
+            padding: 10px 15px;
+            margin-bottom: 12px;
+        }
+
+        .input-row {
+            display: flex; align-items: center; padding: 6px 0;
+        }
+        .input-row:first-child { border-bottom: 1px solid #e0e0e0; }
+        
+        .dot {
+            width: 10px; height: 10px; border-radius: 50%; margin-right: 12px;
+        }
+        .dot.from { background: #ff3b30; }
+        .dot.to { background: #212121; }
+
+        input {
+            border: none; background: transparent; width: 100%;
+            font-size: 15px; outline: none; color: #212121;
+        }
+
+        .tariffs {
+            display: flex; gap: 10px; margin: 15px 0; overflow-x: auto;
+        }
+        .tariff-card {
+            flex: 1; min-width: 95px; padding: 12px;
+            border: 2px solid #f0f0f0; border-radius: 14px;
+            text-align: center; cursor: pointer; transition: 0.2s;
+        }
+        .tariff-card.active {
+            border-color: #ffcc00; background: #fffdf0;
+        }
+        .tariff-name { font-size: 14px; font-weight: 600; color: #333; }
+        .tariff-price { font-size: 15px; font-weight: 700; margin-top: 4px; color: #000; }
+
+        .order-btn {
+            width: 100%; padding: 16px; border: none; border-radius: 16px;
+            background: #ffcc00; color: #000; font-size: 17px; font-weight: 700;
+            cursor: pointer; transition: 0.2s;
+        }
+        .order-btn:active { transform: scale(0.98); background: #f2c200; }
+
+        .status-box {
+            display: none; text-align: center; padding: 15px;
+            background: #f9f9f9; border-radius: 14px; margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="map"></div>
+
+    <div class="bottom-sheet">
+        <div class="drag-handle"></div>
+        
+        <div class="input-group">
+            <div class="input-row">
+                <div class="dot from"></div>
+                <input type="text" id="pickup" value="Joriy joylashuv (Xaritadan bosing)" readonly>
+            </div>
+            <div class="input-row">
+                <div class="dot to"></div>
+                <input type="text" id="destination" placeholder="Qayerga boramiz? (Xaritani bosing)" readonly>
+            </div>
+        </div>
+
+        <div class="tariffs">
+            <div class="tariff-card active" onclick="selectTariff(this, 1)">
+                <div class="tariff-name">Start</div>
+                <div class="tariff-price" id="price-start">12 000 so'm</div>
+            </div>
+            <div class="tariff-card" onclick="selectTariff(this, 1.4)">
+                <div class="tariff-name">Komfort</div>
+                <div class="tariff-price" id="price-comfort">16 800 so'm</div>
+            </div>
+            <div class="tariff-card" onclick="selectTariff(this, 2)">
+                <div class="tariff-name">Biznes</div>
+                <div class="tariff-price" id="price-business">24 000 so'm</div>
+            </div>
+        </div>
+
+        <button class="order-btn" id="orderBtn" onclick="orderTaxi()">Uzmy chaqirish</button>
+        
+        <div class="status-box" id="statusBox">
+            <h4 id="statusText">Yaqin atrofdagi haydovchi qidirilmoqda...</h4>
+            <p id="carInfo" style="font-size: 13px; color: #666; margin-top: 5px;"></p>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com"></script>
+    <script>
+        const startCoords = [41.3111, 69.2797];
+        const map = L.map('map').setView(startCoords, 13);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        let pickupMarker = L.marker(startCoords).addTo(map).bindPopup("Olib ketish joyi").openPopup();
+        let destMarker = null;
+        let routeLine = null;
+        let basePrice = 12000;
+        let multiplier = 1;
+
+        map.on('click', function(e) {
+            const destCoords = [e.latlng.lat, e.latlng.lng];
+            
+            if (destMarker) map.removeLayer(destMarker);
+            if (routeLine) map.removeLayer(routeLine);
+
+            destMarker = L.marker(destCoords).addTo(map).bindPopup("Borish manzili").openPopup();
+            routeLine = L.polyline([startCoords, destCoords], {color: '#ffcc00', weight: 5}).addTo(map);
+
+            document.getElementById('destination').value = 
+                `Tanlangan nuqta (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`;
+
+            const distanceKm = map.distance(startCoords, destCoords) / 1000;
+            basePrice = Math.max(10000, Math.round((8000 + distanceKm * 3000) / 500) * 500);
+            updatePrices();
+        });
+
+        function updatePrices() {
+            document.getElementById('price-start').innerText = basePrice.toLocaleString() + " so'm";
+            document.getElementById('price-comfort').innerText = Math.round(basePrice * 1.4).toLocaleString() + " so'm";
+            document.getElementById('price-business').innerText = Math.round(basePrice * 2).toLocaleString() + " so'm";
+        }
+
+        function selectTariff(element, mult) {
+            document.querySelectorAll('.tariff-card').forEach(el => el.classList.remove('active'));
+            element.classList.add('active');
+            multiplier = mult;
+        }
+
+        function orderTaxi() {
+            if (!destMarker) {
+                alert("Iltimos, avval xaritadan borish manzilini bosing!");
+                return;
+            }
+            const btn = document.getElementById('orderBtn');
+            const statusBox = document.getElementById('statusBox');
+            
+            btn.style.display = 'none';
+            statusBox.style.display = 'block';
+
+            setTimeout(() => {
+                document.getElementById('statusText').innerText = "✅ Haydovchi topildi! 3 daqiqada keladi";
+                document.getElementById('carInfo').innerText = "Oq Chevrolet Cobalt • 01 A 777 AA • Narx: " + 
+                    Math.round(basePrice * multiplier).toLocaleString() + " so'm";
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
