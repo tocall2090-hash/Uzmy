@@ -3,180 +3,222 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Uzmy - Tezkor taksi</title>
-    <link rel="stylesheet" href="https://unpkg.com" />
+    <title>Uzmy Browser — Tezkor va aqlli brauzer</title>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
-        body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-        
-        #map { flex: 1; width: 100%; z-index: 1; }
-
-        .bottom-sheet {
-            background: #fff;
-            border-radius: 24px 24px 0 0;
-            padding: 20px;
-            box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
-            z-index: 10;
-            margin-top: -20px;
+        :root {
+            --bg-overlay: rgba(15, 23, 42, 0.45);
+            --card-bg: rgba(255, 255, 255, 0.88);
+            --text-color: #1e293b;
+            --accent: #ffcc00;
+        }
+        body.dark {
+            --bg-overlay: rgba(0, 0, 0, 0.72);
+            --card-bg: rgba(30, 41, 59, 0.85);
+            --text-color: #f8fafc;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body {
+            min-height: 100vh;
+            background: url('https://unsplash.com') center/cover no-repeat fixed;
+            display: flex; flex-direction: column; justify-content: space-between;
+            color: var(--text-color); transition: 0.3s;
+        }
+        .overlay {
+            min-height: 100vh; background: var(--bg-overlay);
+            backdrop-filter: blur(6px); display: flex; flex-direction: column;
+            padding: 16px;
         }
 
-        .drag-handle {
-            width: 40px; height: 5px; background: #ddd;
-            border-radius: 3px; margin: 0 auto 15px;
+        /* Yuqori panel: Soat, Ob-havo va Sozlamalar */
+        .top-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            color: #fff; padding: 8px 4px;
+        }
+        .weather-widget {
+            background: rgba(255,255,255,0.18); padding: 8px 14px;
+            border-radius: 20px; font-size: 14px; font-weight: 500;
+            backdrop-filter: blur(10px);
+        }
+        .theme-btn {
+            background: rgba(255,255,255,0.2); border: none; color: #fff;
+            padding: 8px 14px; border-radius: 20px; cursor: pointer; font-size: 14px;
         }
 
-        .input-group {
-            background: #f5f5f5;
-            border-radius: 14px;
-            padding: 10px 15px;
-            margin-bottom: 12px;
+        /* Markaziy qism */
+        .center-box {
+            margin: auto 0; width: 100%; max-width: 680px; align-self: center;
+            text-align: center;
+        }
+        .clock {
+            font-size: 54px; font-weight: 700; color: #fff;
+            letter-spacing: -1px; margin-bottom: 6px;
+            text-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .brand {
+            font-size: 22px; font-weight: 700; color: #fff; margin-bottom: 24px;
+        }
+        .brand span { color: var(--accent); }
+
+        /* Yandex SmartBox qidiruv satri */
+        .search-wrapper {
+            display: flex; align-items: center;
+            background: var(--card-bg); border-radius: 18px;
+            padding: 6px 8px 6px 18px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+            border: 2px solid transparent; transition: 0.2s;
+        }
+        .search-wrapper:focus-within { border-color: var(--accent); }
+        .search-input {
+            flex: 1; border: none; background: transparent;
+            font-size: 16px; color: var(--text-color); outline: none;
+        }
+        .search-btn {
+            background: var(--accent); color: #000; border: none;
+            padding: 12px 22px; border-radius: 14px;
+            font-weight: 700; font-size: 15px; cursor: pointer;
         }
 
-        .input-row {
-            display: flex; align-items: center; padding: 6px 0;
+        /* Tezkor ilovalar panjara (Tableau) */
+        .tableau {
+            display: grid; grid-template-columns: repeat(4, 1fr);
+            gap: 14px; margin-top: 28px;
         }
-        .input-row:first-child { border-bottom: 1px solid #e0e0e0; }
-        
-        .dot {
-            width: 10px; height: 10px; border-radius: 50%; margin-right: 12px;
+        .tile {
+            background: var(--card-bg); border-radius: 18px;
+            padding: 16px 8px; text-decoration: none; color: var(--text-color);
+            display: flex; flex-direction: column; align-items: center;
+            transition: transform 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.1);
         }
-        .dot.from { background: #ff3b30; }
-        .dot.to { background: #212121; }
+        .tile:active { transform: scale(0.95); }
+        .tile-icon {
+            width: 44px; height: 44px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; font-weight: bold; margin-bottom: 8px; color: #fff;
+        }
+        .tile-name { font-size: 13px; font-weight: 600; }
 
-        input {
-            border: none; background: transparent; width: 100%;
-            font-size: 15px; outline: none; color: #212121;
+        /* Yangiliklar lentasi (Zen uslubida) */
+        .news-box {
+            background: var(--card-bg); border-radius: 20px;
+            padding: 16px; margin-top: 24px; text-align: left;
         }
-
-        .tariffs {
-            display: flex; gap: 10px; margin: 15px 0; overflow-x: auto;
+        .news-title { font-size: 14px; font-weight: 700; margin-bottom: 10px; opacity: 0.7; }
+        .news-item {
+            padding: 8px 0; border-bottom: 1px solid rgba(128,128,128,0.2);
+            font-size: 14px; display: block; text-decoration: none; color: var(--text-color);
         }
-        .tariff-card {
-            flex: 1; min-width: 95px; padding: 12px;
-            border: 2px solid #f0f0f0; border-radius: 14px;
-            text-align: center; cursor: pointer; transition: 0.2s;
-        }
-        .tariff-card.active {
-            border-color: #ffcc00; background: #fffdf0;
-        }
-        .tariff-name { font-size: 14px; font-weight: 600; color: #333; }
-        .tariff-price { font-size: 15px; font-weight: 700; margin-top: 4px; color: #000; }
-
-        .order-btn {
-            width: 100%; padding: 16px; border: none; border-radius: 16px;
-            background: #ffcc00; color: #000; font-size: 17px; font-weight: 700;
-            cursor: pointer; transition: 0.2s;
-        }
-        .order-btn:active { transform: scale(0.98); background: #f2c200; }
-
-        .status-box {
-            display: none; text-align: center; padding: 15px;
-            background: #f9f9f9; border-radius: 14px; margin-top: 10px;
-        }
+        .news-item:last-child { border-bottom: none; }
     </style>
 </head>
 <body>
+<div class="overlay">
+    <div class="top-bar">
+        <div class="weather-widget">📍 Jomasho‘y • +12°C</div>
+        <button class="theme-btn" onclick="toggleTheme()">🌓 Mavzu</button>
+    </div>
 
-    <div id="map"></div>
+    <div class="center-box">
+        <div class="clock" id="clock">00:00</div>
+        <div class="brand"><span>Uzmy</span> Browser</div>
 
-    <div class="bottom-sheet">
-        <div class="drag-handle"></div>
-        
-        <div class="input-group">
-            <div class="input-row">
-                <div class="dot from"></div>
-                <input type="text" id="pickup" value="Joriy joylashuv (Xaritadan bosing)" readonly>
-            </div>
-            <div class="input-row">
-                <div class="dot to"></div>
-                <input type="text" id="destination" placeholder="Qayerga boramiz? (Xaritani bosing)" readonly>
-            </div>
+        <form class="search-wrapper" onsubmit="handleSearch(event)">
+            <input type="text" id="query" class="search-input" placeholder="Qidiruv yoki veb-manzil kiriting..." autocomplete="off">
+            <button type="submit" class="search-btn">Topish</button>
+        </form>
+
+        <div class="tableau" id="tableau">
+            <a href="https://youtube.com" class="tile">
+                <div class="tile-icon" style="background:#ff0000;">▶</div>
+                <span class="tile-name">YouTube</span>
+            </a>
+            <a href="https://telegram.org" class="tile">
+                <div class="tile-icon" style="background:#24A1DE;">✈</div>
+                <span class="tile-name">Telegram</span>
+            </a>
+            <a href="https://kun.uz" class="tile">
+                <div class="tile-icon" style="background:#1d4ed8;">K</div>
+                <span class="tile-name">Kun.uz</span>
+            </a>
+            <a href="https://yandex.com" class="tile">
+                <div class="tile-icon" style="background:#ffcc00; color:#000;">A⇄</div>
+                <span class="tile-name">Tarjimon</span>
+            </a>
+            <a href="https://wikipedia.org" class="tile">
+                <div class="tile-icon" style="background:#334155;">W</div>
+                <span class="tile-name">Vikipediya</span>
+            </a>
+            <a href="https://yandex.com" class="tile">
+                <div class="tile-icon" style="background:#ef4444;">📍</div>
+                <span class="tile-name">Xarita</span>
+            </a>
+            <a href="https://daryo.uz" class="tile">
+                <div class="tile-icon" style="background:#0284c7;">D</div>
+                <span class="tile-name">Daryo.uz</span>
+            </a>
+            <a href="#" onclick="addSite()" class="tile">
+                <div class="tile-icon" style="background:#64748b;">+</div>
+                <span class="tile-name">Qo‘shish</span>
+            </a>
         </div>
 
-        <div class="tariffs">
-            <div class="tariff-card active" onclick="selectTariff(this, 1)">
-                <div class="tariff-name">Start</div>
-                <div class="tariff-price" id="price-start">12 000 so'm</div>
-            </div>
-            <div class="tariff-card" onclick="selectTariff(this, 1.4)">
-                <div class="tariff-name">Komfort</div>
-                <div class="tariff-price" id="price-comfort">16 800 so'm</div>
-            </div>
-            <div class="tariff-card" onclick="selectTariff(this, 2)">
-                <div class="tariff-name">Biznes</div>
-                <div class="tariff-price" id="price-business">24 000 so'm</div>
-            </div>
-        </div>
-
-        <button class="order-btn" id="orderBtn" onclick="orderTaxi()">Uzmy chaqirish</button>
-        
-        <div class="status-box" id="statusBox">
-            <h4 id="statusText">Yaqin atrofdagi haydovchi qidirilmoqda...</h4>
-            <p id="carInfo" style="font-size: 13px; color: #666; margin-top: 5px;"></p>
+        <div class="news-box">
+            <div class="news-title">🔥 TEZKOR XIZMATLAR VA YANGILIKLAR</div>
+            <a href="https://cbu.uz" class="news-item">💱 Markaziy bank valyuta kurslari (USD / RUB / EUR)</a>
+            <a href="https://obhavo.uz" class="news-item">🌤 O‘zbekiston bo‘ylab haftalik ob-havo ma’lumoti</a>
         </div>
     </div>
 
-    <script src="https://unpkg.com"></script>
-    <script>
-        const startCoords = [41.3111, 69.2797];
-        const map = L.map('map').setView(startCoords, 13);
+    <div style="text-align:center; color:rgba(255,255,255,0.7); font-size:12px;">
+        Uzmy Browser v1.0 • Xavfsiz veb-qidiruv
+    </div>
+</div>
 
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap'
-        }).addTo(map);
+<script>
+    // Jonli soat
+    function updateClock() {
+        const now = new Date();
+        const h = String(now.getHours()).padStart(2, '0');
+        const m = String(now.getMinutes()).padStart(2, '0');
+        document.getElementById('clock').innerText = `${h}:${m}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
 
-        let pickupMarker = L.marker(startCoords).addTo(map).bindPopup("Olib ketish joyi").openPopup();
-        let destMarker = null;
-        let routeLine = null;
-        let basePrice = 12000;
-        let multiplier = 1;
+    // Aqlli qidiruv va manzil satri (SmartBox)
+    function handleSearch(e) {
+        e.preventDefault();
+        const val = document.getElementById('query').value.trim();
+        if (!val) return;
 
-        map.on('click', function(e) {
-            const destCoords = [e.latlng.lat, e.latlng.lng];
-            
-            if (destMarker) map.removeLayer(destMarker);
-            if (routeLine) map.removeLayer(routeLine);
-
-            destMarker = L.marker(destCoords).addTo(map).bindPopup("Borish manzili").openPopup();
-            routeLine = L.polyline([startCoords, destCoords], {color: '#ffcc00', weight: 5}).addTo(map);
-
-            document.getElementById('destination').value = 
-                `Tanlangan nuqta (${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)})`;
-
-            const distanceKm = map.distance(startCoords, destCoords) / 1000;
-            basePrice = Math.max(10000, Math.round((8000 + distanceKm * 3000) / 500) * 500);
-            updatePrices();
-        });
-
-        function updatePrices() {
-            document.getElementById('price-start').innerText = basePrice.toLocaleString() + " so'm";
-            document.getElementById('price-comfort').innerText = Math.round(basePrice * 1.4).toLocaleString() + " so'm";
-            document.getElementById('price-business').innerText = Math.round(basePrice * 2).toLocaleString() + " so'm";
+        // Agar sayt manzili kiritilgan bo'lsa (masalan: google.com)
+        if (val.includes('.') && !val.includes(' ')) {
+            const url = val.startsWith('http') ? val : 'https://' + val;
+            window.location.href = url;
+        } else {
+            // Oddiy so'z bo'lsa qidiruv tizimidan izlaydi
+            window.location.href = 'https://yandex.com' + encodeURIComponent(val);
         }
+    }
 
-        function selectTariff(element, mult) {
-            document.querySelectorAll('.tariff-card').forEach(el => el.classList.remove('active'));
-            element.classList.add('active');
-            multiplier = mult;
+    // Tungi/Kunduzgi rejim
+    function toggleTheme() {
+        document.body.classList.toggle('dark');
+    }
+
+    // Yangi sayt qo'shish
+    function addSite() {
+        const name = prompt("Sayt nomini kiriting (masalan: Instagram):");
+        const url = prompt("Sayt manzilini kiriting (masalan: instagram.com):");
+        if (name && url) {
+            const fullUrl = url.startsWith('http') ? url : 'https://' + url;
+            const tableau = document.getElementById('tableau');
+            const tile = document.createElement('a');
+            tile.href = fullUrl;
+            tile.className = 'tile';
+            tile.innerHTML = `<div class="tile-icon" style="background:#10b981;">${name[0].toUpperCase()}</div><span class="tile-name">${name}</span>`;
+            tableau.insertBefore(tile, tableau.lastElementChild);
         }
-
-        function orderTaxi() {
-            if (!destMarker) {
-                alert("Iltimos, avval xaritadan borish manzilini bosing!");
-                return;
-            }
-            const btn = document.getElementById('orderBtn');
-            const statusBox = document.getElementById('statusBox');
-            
-            btn.style.display = 'none';
-            statusBox.style.display = 'block';
-
-            setTimeout(() => {
-                document.getElementById('statusText').innerText = "✅ Haydovchi topildi! 3 daqiqada keladi";
-                document.getElementById('carInfo').innerText = "Oq Chevrolet Cobalt • 01 A 777 AA • Narx: " + 
-                    Math.round(basePrice * multiplier).toLocaleString() + " so'm";
-            }, 2500);
-        }
-    </script>
+    }
+</script>
 </body>
 </html>
